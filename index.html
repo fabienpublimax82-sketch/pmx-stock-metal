@@ -240,7 +240,7 @@ nav.bar .n[hidden]{display:none}
       <div class="field"><label for="fep">Épaisseur paroi (mm)</label><input id="fep" inputmode="decimal" placeholder="2"></div>
       <div class="field"><label for="fcoul">Finition</label><input id="fcoul" list="coull" placeholder="vide = brut"></div>
     </div>
-    <datalist id="coull"><option value="BLANC"><option value="NOIR"><option value="GALVA"></datalist>
+    <datalist id="coull"><option value="BLANC"><option value="NOIR"><option value="NOIR ACIER"><option value="GALVA"></datalist>
     <div class="g2">
       <div class="field"><label for="fqty" id="fqtyl">Quantité</label><input id="fqty" inputmode="numeric" placeholder="0"></div>
       <div class="field" hidden><label for="ffam">Teinte</label><select id="ffam"><option value="">-</option><option>IVO</option><option>JAU</option><option>ROG</option><option>BLE</option><option>VET</option><option>GRI</option><option>NOR</option><option>MET</option><option>ORG</option><option>B&amp;W</option></select></div>
@@ -272,7 +272,7 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_metal_v1", APPV = "v5", SEUIL0 = 10;
+var KEY = "publimax_metal_v1", APPV = "v6", SEUIL0 = 10;
 var MATORDER = ["TUBE ALU","CORNIÈRE ALU","U ALU","PLAT ALU","CROSSLINE ALU","TUBE ACIER","ROND ACIER","FER À BÉTON","PLATINE YAKI (KIT)","PLATINE ACIER","CROSSE D'ANCRAGE"];
 var BARRE = "barres de 6 m", CCLID = "sccl";
 /* Depart du 18/12/2026 : tableau blanc de l'atelier (alu) ; lignes absentes du tableau = grille Excel « ccl alu / ccl acier ».
@@ -325,7 +325,7 @@ var SEED = [
 /* lot 2 du 18/12 (photos de Fabien), tout à 0 : [famille, dimensions, epaisseur, finition, qte, note, seuil, trous] */
 var SEED2 = [
  ["CROSSLINE ALU", "", "", "BLANC", 0, "", 10, ""],
- ["CROSSLINE ALU", "", "", "NOIR", 0, "", 10, ""],
+ ["CROSSLINE ALU", "", "", "NOIR ACIER", 0, "", 10, ""],
  ["CROSSLINE ALU", "", "", "BRUT", 0, "", 10, ""],
  ["PLATINE YAKI (KIT)", "tube 90", "", "BLANC", 0, "", null, ""],
  ["PLATINE YAKI (KIT)", "tube 210", "", "BLANC", 0, "", null, ""],
@@ -336,7 +336,7 @@ var SEED2 = [
  ["CROSSE D'ANCRAGE", "Ø20x400", "", "GALVA", 0, "", null, ""],
  ["CROSSE D'ANCRAGE", "Ø24x400", "", "BRUT", 0, "", null, ""]
 ];
-var HP = {"250x150":"diag", "400x250":"axe", "400x400":"coins"};
+var HP = {"250x150":"axe", "400x250":"axe", "400x400":"coins"};
 function seed2Line(r){ return {id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:r[6], tr:r[7] || "", hp:(r[0] === "PLATINE ACIER" ? HP[r[1]] || "" : ""), note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]}; }
 var S, snap = null, toastT = null, view = "stock", mem = null;
 var F = {q:"", g:"", mat:"", low:false, chu:false, by:"mat", zone:""};
@@ -356,7 +356,7 @@ function seedState(){
   });
   SEED2.forEach(function(r){ lines.push(seed2Line(r)); });
   var md = {}; MATORDER.forEach(function(m){ md[m] = {sup:CCLID, loc:[]}; });
-  return {ver:3, seuil10:1, notes0:1, lot2:1, hp1:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
+  return {ver:3, seuil10:1, notes0:1, lot2:1, hp1:1, hp2:1, noirac:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
 }
 function migrate(o){
   var add = [];
@@ -369,6 +369,8 @@ function migrate(o){
   if (!o.log) o.log = []; if (!o.orders) o.orders = []; if (!o.settings) o.settings = {to:"", cc:"", sig:"Publimax"};
   /* v3 : notes de depart effacees (seulement celles mises par l'appli, pas les tiennes) */
   if (!o.notes0){ var sn = SEED.map(function(r){ return r[5]; }).filter(Boolean); o.lines.forEach(function(l){ if (sn.indexOf(l.note) >= 0) l.note = ""; }); o.notes0 = 1; }
+  if (!o.noirac){ o.lines.forEach(function(l){ if (l.mat === "CROSSLINE ALU" && l.coul === "NOIR") l.coul = "NOIR ACIER"; }); o.noirac = 1; }
+  if (!o.hp2){ o.lines.forEach(function(l){ if (l.hp === "diag") l.hp = "axe"; }); o.hp2 = 1; }
   if (!o.hp1){ o.lines.forEach(function(l){ if (l.mat === "PLATINE ACIER" && !l.hp && HP[l.fmt]) l.hp = HP[l.fmt]; }); o.hp1 = 1; }
   if (!o.lot2){ SEED2.forEach(function(r){ o.lines.push(seed2Line(r)); }); MATORDER.forEach(function(m){ if (o.matDef && !o.matDef[m]) o.matDef[m] = {sup:CCLID, loc:[]}; }); o.lot2 = 1; }
   if (!o.seuil10){ o.lines.forEach(function(l){ if (!l.chute && l.seuil == null) l.seuil = SEUIL0; }); o.seuil10 = 1; }
@@ -392,33 +394,48 @@ function plain(x){ x = String(x || "").toUpperCase(); try { x = x.normalize("NFD
 function profKind(m){ m = plain(m); if (m.indexOf("CROSSLINE") >= 0) return "cross"; if (m.indexOf("YAKI") >= 0) return "yaki"; if (m.indexOf("PLATINE") >= 0) return "platine"; if (m.indexOf("CROSSE") >= 0) return "crosse"; if (m.indexOf("CORNIERE") >= 0) return "L"; if (/^U\b/.test(m)) return "U"; if (m.indexOf("PLAT") >= 0) return "plat"; if (m.indexOf("BETON") >= 0) return "beton"; if (m.indexOf("ROND") >= 0) return "rond"; return "tube"; }
 function dimsOf(f){ var m = /(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)/i.exec(String(f || "")); if (m) return [parseFloat(m[1].replace(",", ".")), parseFloat(m[2].replace(",", "."))]; var n = /(\d+(?:[.,]\d+)?)/.exec(String(f || "")); return n ? [parseFloat(n[1].replace(",", ".")), 0] : [0, 0]; }
 /* vignette = coupe du profile, en couleur de la matiere */
-/* platine vue de dessus, proportions reelles ; trous : coins (4), diag (2 en diagonale), axe (2 sur l'axe long, pres des bords courts) */
+/* platine vue de dessus, proportions reelles ; trous : coins (4 aux angles) ou axe (2 centres sur l'axe long) */
 function holePat(l){ if (l.hp) return l.hp; var n = /(\d+)\s*trou/.exec(l.tr || ""); return n && +n[1] >= 4 ? "coins" : "axe"; }
 function platSvg(l, d){
   var L = Math.max(d[0], d[1]) || 1, W = Math.min(d[0], d[1]) || L, k = 34 / L, w = 34, h = Math.max(12, W * k), x = 3, y = (40 - h) / 2, r = 2.6, m = 5.5, c = function(cx, cy){ return ' M' + (cx - r).toFixed(1) + ' ' + cy.toFixed(1) + 'a' + r + ' ' + r + ' 0 1 0 ' + (2 * r) + ' 0a' + r + ' ' + r + ' 0 1 0 -' + (2 * r) + ' 0z'; };
   var hp = holePat(l), holes = "";
   if (hp === "coins") holes = c(x + m, y + m) + c(x + w - m, y + m) + c(x + m, y + h - m) + c(x + w - m, y + h - m);
-  else if (hp === "diag") holes = c(x + w - m, y + m) + c(x + m, y + h - m);
   else holes = c(x + m, y + h / 2) + c(x + w - m, y + h / 2);
   return '<path fill-rule="evenodd" d="M' + x + ' ' + y.toFixed(1) + 'h' + w + 'v' + h.toFixed(1) + 'h-' + w + 'z' + holes + '"/>';
 }
+function f1(n){ return (Math.round(n * 10) / 10).toString(); }
+/* vignette = coupe a l'echelle : la paroi suit l'epaisseur saisie (2 mm par defaut), la couleur suit la finition */
 function plHtml(l){
-  var k = profKind(l.mat), d = dimsOf(l.fmt), bl = plain(l.coul).indexOf("BLANC") >= 0, ac = isAcier(l.mat);
-  var fill = bl ? "#FBFBF8" : (ac ? "#4A4F55" : "#B8C0C8"), st = bl ? "#9AA3AB" : (ac ? "#2B2F33" : "#7D8790"), g = "";
-  var W = 34, H = 34;
-  if (k === "tube" && d[1] && d[0] !== d[1]){ var r = Math.max(.35, Math.min(1, d[1] / d[0])); H = Math.round(34 * r); }
-  var x = (40 - W) / 2, y = (40 - H) / 2, t = 5;
-  if (k === "tube") g = '<path fill-rule="evenodd" d="M' + x + ' ' + y + 'h' + W + 'v' + H + 'h-' + W + 'z M' + (x + t) + ' ' + (y + t) + 'v' + (H - 2 * t) + 'h' + (W - 2 * t) + 'v-' + (H - 2 * t) + 'z"/>';
-  else if (k === "L") g = '<path d="M5 5h6v24h24v6H5z"/>';
-  else if (k === "U") g = '<path d="M5 7h6v22h18V7h6v28H5z"/>';
-  else if (k === "plat") g = '<rect x="3" y="15" width="34" height="10" rx="1"/>';
-  else if (k === "cross") g = '<path fill-rule="evenodd" d="M4 4h32v32H4z M8 8v8h6v4h-6v12h10v-6h4v6h10V20h-6v-4h6V8H22v6h-4V8z"/>';
-  else if (k === "yaki") g = '<path d="M14 3h12v34H14z" opacity=".55"/><path d="M17 15h20v10H17z"/>';
+  var k = profKind(l.mat), d = dimsOf(l.fmt), c = plain(l.coul), ac = isAcier(l.mat);
+  var fill = ac ? "#4A4F55" : "#B8C0C8", st = ac ? "#2B2F33" : "#7D8790";
+  if (c.indexOf("BLANC") >= 0){ fill = "#FBFBF8"; st = "#9AA3AB"; }
+  else if (c.indexOf("NOIR") >= 0){ fill = "#24272B"; st = "#0E0F11"; }
+  else if (c.indexOf("GALVA") >= 0){ fill = "#CDD3D8"; st = "#8C959D"; }
+  var ep = parseFloat(String(l.ep || "").replace(",", ".")) || 2, g = "", sw = 1;
+  var M = Math.max(d[0], d[1]) || 30, sc = 34 / M, th = function(min){ return Math.max(min || 1.2, ep * sc); };
+  if (k === "tube"){
+    var W = (d[0] || 30) * sc, H = (d[1] || d[0] || 30) * sc, x = (40 - W) / 2, y = (40 - H) / 2, t = Math.min(th(), Math.min(W, H) / 3);
+    g = '<path fill-rule="evenodd" d="M' + f1(x) + ' ' + f1(y) + 'h' + f1(W) + 'v' + f1(H) + 'h-' + f1(W) + 'z M' + f1(x + t) + ' ' + f1(y + t) + 'v' + f1(H - 2 * t) + 'h' + f1(W - 2 * t) + 'v-' + f1(H - 2 * t) + 'z"/>';
+  } else if (k === "L"){
+    var A = (d[0] || 30) * sc, B = (d[1] || d[0] || 30) * sc, t2 = Math.min(th(), Math.min(A, B) / 2.5), x0 = (40 - B) / 2, y0 = (40 + A) / 2;
+    g = '<path d="M' + f1(x0) + ' ' + f1(y0 - A) + 'h' + f1(t2) + 'V' + f1(y0 - t2) + 'H' + f1(x0 + B) + 'V' + f1(y0) + 'H' + f1(x0) + 'z"/>';
+  } else if (k === "U"){
+    var Wu = 34, Hu = 24, tu = Math.min(Math.max(1.2, ep * 34 / (d[0] || 30)), 6), xu = 3, yu = 8;
+    g = '<path d="M' + xu + ' ' + yu + 'h' + f1(tu) + 'v' + f1(Hu - tu) + 'h' + f1(Wu - 2 * tu) + 'v-' + f1(Hu - tu) + 'h' + f1(tu) + 'v' + Hu + 'h-' + Wu + 'z"/>';
+  } else if (k === "plat"){
+    var Lp = (d[0] || 80), e = d[1] || ep, hp = Math.max(1.5, e * 34 / Lp);
+    g = '<rect x="3" y="' + f1(20 - hp / 2) + '" width="34" height="' + f1(hp) + '"/>';
+  } else if (k === "cross") g = '<path fill-rule="evenodd" d="M4 4h32v32H4z M8 8v8h6v4h-6v12h10v-6h4v6h10V20h-6v-4h6V8H22v6h-4V8z"/>';
+  else if (k === "yaki"){
+    /* vue de face : platine a 2 trous oblongs, tube carre soude au milieu */
+    g = '<path fill-rule="evenodd" d="M10 2h20v36H10z M15.5 6.5h9a1.75 1.75 0 0 1 0 3.5h-9a1.75 1.75 0 0 1 0-3.5z M15.5 30h9a1.75 1.75 0 0 1 0 3.5h-9a1.75 1.75 0 0 1 0-3.5z"/>' +
+        '<path fill-rule="evenodd" d="M13.5 13.5h13v13h-13z M15.3 15.3v9.4h9.4v-9.4z" fill="' + fill + '" stroke-width="1.2"/>';
+  }
   else if (k === "platine") g = platSvg(l, d);
-  else if (k === "crosse") g = '<path d="M24 3v22a8 8 0 0 1-16 0v-3" fill="none" stroke-width="5" stroke-linecap="round"/>';
+  else if (k === "crosse"){ var dc = d[0] || 20; g = '<path d="M25 3v21a7.5 7.5 0 0 1-15 0v-3" fill="none" stroke-width="' + f1(Math.max(3, Math.min(7, dc / 4))) + '" stroke-linecap="round"/>'; }
   else if (k === "rond") g = '<circle cx="20" cy="20" r="16"/>';
   else g = '<circle cx="20" cy="20" r="11"/><path d="M11 13l18 14M11 20l18 14M11 6l18 14" stroke-width="2" fill="none"/>';
-  return '<svg class="pf" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" fill="' + fill + '" stroke="' + st + '" stroke-width="1.5" stroke-linejoin="round">' + g + '</svg>';
+  return '<svg class="pf" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" fill="' + fill + '" stroke="' + st + '" stroke-width="' + sw + '" stroke-linejoin="round">' + g + '</svg>';
 }
 function matC(m){ return colorOf({mat:m, coul:"", note:""}); }
 function famHtml(l){ var f = FAM[l.fam]; return f ? '<span class="fam" style="background:' + f[0] + ';color:' + f[1] + '">' + esc(l.fam) + '</span>' : ""; }
