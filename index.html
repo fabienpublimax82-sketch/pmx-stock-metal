@@ -265,7 +265,7 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_metal_v1", APPV = "v1";
+var KEY = "publimax_metal_v1", APPV = "v2", SEUIL0 = 10;
 var MATORDER = ["TUBE ALU","CORNIÈRE ALU","U ALU","PLAT ALU","TUBE ACIER","ROND ACIER","FER À BÉTON"];
 var BARRE = "barres de 6 m", CCLID = "sccl";
 /* Depart du 18/12/2026 : tableau blanc de l'atelier (alu) ; lignes absentes du tableau = grille Excel « ccl alu / ccl acier ».
@@ -329,10 +329,10 @@ function num(v, def){ var n = parseInt(String(v).replace(/[^0-9\-]/g, ""), 10); 
 function seedState(){
   var lines = [];
   SEED.forEach(function(r){
-    lines.push({id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:null, note:r[5]||"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]});
+    lines.push({id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:SEUIL0, note:r[5]||"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]});
   });
   var md = {}; MATORDER.forEach(function(m){ md[m] = {sup:CCLID, loc:[]}; });
-  return {ver:3, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
+  return {ver:3, seuil10:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
 }
 function migrate(o){
   var add = [];
@@ -343,6 +343,7 @@ function migrate(o){
   });
   if (!o.sups) o.sups = []; if (!o.zones) o.zones = ["Racks profilés", "Rack alu laqué"]; if (!o.matDef) o.matDef = {}; if (!o.deliv) o.deliv = []; if (!o.pals) o.pals = [];
   if (!o.log) o.log = []; if (!o.orders) o.orders = []; if (!o.settings) o.settings = {to:"", cc:"", sig:"Publimax"};
+  if (!o.seuil10){ o.lines.forEach(function(l){ if (!l.chute && l.seuil == null) l.seuil = SEUIL0; }); o.seuil10 = 1; }
   o.lines = o.lines.concat(add); o.ver = 3; return o;
 }
 function load(){
@@ -480,7 +481,7 @@ function renderStock(){
   }
   ls.sort(sortLines);
   var h = "";
-  if (S.hint) h += '<div class="hint"><span>Départ : le tableau blanc de l\'atelier, relevé le ' + esc(S.seed) + ' sur tes photos. Les lignes absentes du tableau (plats alu, acier) viennent de ta grille Excel. Quantités en barres de 6 m. Recompte au premier passage devant les racks. Les seuils sont vides : touche une ligne pour en fixer un, ou règle-les d\'un coup dans Réglages.</span><button type="button" data-act="hint">OK</button></div>';
+  if (S.hint) h += '<div class="hint"><span>Départ : le tableau blanc de l\'atelier, relevé le ' + esc(S.seed) + ' sur tes photos. Les lignes absentes du tableau (plats alu, acier) viennent de ta grille Excel. Quantités en barres de 6 m. Recompte au premier passage devant les racks. Seuil de commande à 10 barres partout : touche une ligne pour l\'ajuster.</span><button type="button" data-act="hint">OK</button></div>';
   if (!storeOk) h += '<div class="hint" style="background:var(--bad-soft)"><span>Ce navigateur refuse d\'enregistrer. Les chiffres seront perdus à la fermeture. Sors du mode privé.</span></div>';
   h += '<div class="tools"><input class="search" id="q" type="search" placeholder="Chercher (30x30, cornière, blanc, acier…)" value="' + esc(F.q) + '" aria-label="Chercher">';
   h += '<div class="seg" style="margin:0"><button type="button" data-a="by" data-v="mat" aria-pressed="' + (!byZone) + '">Par profilé</button><button type="button" data-a="by" data-v="zone" aria-pressed="' + byZone + '">Par zone</button></div>';
