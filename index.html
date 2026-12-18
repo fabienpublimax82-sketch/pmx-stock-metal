@@ -20,15 +20,16 @@
   #print{display:block;color:#000;font:11pt Arial,sans-serif}
   #print h1{font-size:15pt;margin:0 0 2mm}
   #print .prh{display:flex;justify-content:space-between;font-size:10pt;margin-bottom:4mm;border-bottom:1.5pt solid #00829C;padding-bottom:2mm}
-  #print table{width:100%;border-collapse:collapse}
+  #print table{width:100%;border-collapse:collapse;table-layout:fixed;break-inside:avoid;page-break-inside:avoid;margin-bottom:3mm}
+  #print td,#print th{overflow-wrap:normal;word-break:normal;hyphens:none}
   #print th{font-size:9pt;text-align:left;border-bottom:1pt solid #000;padding:1mm 2mm}
-  #print td{border-bottom:.5pt solid #999;padding:1mm 2mm;vertical-align:middle;height:9mm}
+  #print td{border-bottom:.5pt solid #999;padding:1mm 2mm;vertical-align:middle;height:8mm;white-space:nowrap}
   #print tr{break-inside:avoid}
   #print .prfam td{background:#E6F2F5!important;font-weight:bold;height:auto;padding:1.5mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-bottom:1pt solid #00829C}
-  #print .pric{width:11mm} #print .pric svg{width:9mm;height:9mm;display:block}
+  #print .pric{width:13mm} #print .pric svg{width:9mm;height:9mm;display:block}
   #print .pru{font-size:9pt;color:#333;white-space:nowrap}
   #print .prq{width:24mm} #print .prq div{border:1pt solid #000;height:7mm;border-radius:1mm}
-  #print .prrq{width:45mm}
+  #print .prrq{width:40mm} #print .pru{width:30mm}
   #print .prf{margin-top:6mm;font-size:10pt;display:flex;gap:12mm}
   #print svg.pf{border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important}
   #print svg{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -293,7 +294,7 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_metal_v1", APPV = "v8", SEUIL0 = 10;
+var KEY = "publimax_metal_v1", APPV = "v9", SEUIL0 = 10;
 var MATORDER = ["TUBE ALU","CORNIÈRE ALU","U ALU","PLAT ALU","CROSSLINE ALU","TUBE ACIER","ROND ACIER","FER À BÉTON","PLATINE YAKI (KIT)","PLATINE ACIER","CROSSE D'ANCRAGE"];
 var BARRE = "barres de 6 m", CCLID = "sccl";
 /* Depart du 18/12/2026 : tableau blanc de l'atelier (alu) ; lignes absentes du tableau = grille Excel « ccl alu / ccl acier ».
@@ -1270,10 +1271,9 @@ A.feuille = function(b){
   if (!ls.length){ toast("Aucun article dans " + z + ".", false); return; }
   var d = new Date(), dt = ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear();
   var h = '<h1>Feuille de comptage · ' + esc(z || "tout le stock") + '</h1><div class="prh"><span>Stock acier alu Publimax</span><span>' + ls.length + ' article' + (ls.length > 1 ? "s" : "") + ' · imprimée le ' + dt + '</span></div>';
-  h += '<table><thead><tr><th></th><th>Article</th><th>Unité</th><th>Quantité</th><th>Remarque</th></tr></thead><tbody>';
-  var cur = null;
+  var cur = null, th = '<tr><th class="pric"></th><th>Article</th><th class="pru">Unité</th><th class="prq">Quantité</th><th class="prrq">Remarque</th></tr>';
   ls.forEach(function(l){
-    if (l.mat !== cur){ cur = l.mat; h += '<tr class="prfam"><td colspan="5">' + esc(l.mat) + '</td></tr>'; }
+    if (l.mat !== cur){ h += (cur === null ? '' : '</tbody></table>') + '<table><colgroup><col style="width:13mm"><col><col style="width:30mm"><col style="width:26mm"><col style="width:40mm"></colgroup><tbody><tr class="prfam"><td colspan="5">' + esc(l.mat) + '</td></tr>' + th; cur = l.mat; }
     h += '<tr><td class="pric">' + plHtml(l) + '</td><td>' + esc(title(l)) + (l.note ? '<div class="pru">' + esc(l.note) + '</div>' : '') + '</td><td class="pru">' + esc(uLong(l)) + '</td><td class="prq"><div></div></td><td class="prrq"></td></tr>';
   });
   h += '</tbody></table><div class="prf"><span>Compté par : ______________________</span><span>Date : ____ / ____ / ______</span></div>';
