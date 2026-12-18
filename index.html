@@ -198,6 +198,13 @@ nav.bar .n[hidden]{display:none}
 .pf{flex:none;display:block}
 .row .pf{margin-right:2px}
 .field[hidden]{display:none}
+.gfam{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}
+@media (min-width:760px){.gfam{grid-template-columns:repeat(7,1fr)}}
+.gfam button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font-size:12px;font-weight:bold;line-height:1.15;text-align:center}
+.gfam button small{font-weight:normal;color:var(--muted);font-size:11px}
+.gfam button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.gfam button[aria-pressed="true"] small{color:var(--accent-ink)}
+.gtit{margin:18px 0 6px;padding:8px 12px;background:var(--fg);color:var(--surface);border-radius:6px;font-size:15px;font-weight:bold;letter-spacing:.06em}
 .grp.mc{padding:5px 10px;border-left:6px solid var(--tc);background:color-mix(in srgb,var(--tc) 22%,var(--surface));color:var(--fg);border-radius:4px}
 .chip.mc{border-left:6px solid var(--tc,var(--line))}
 </style>
@@ -265,7 +272,7 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_metal_v1", APPV = "v4", SEUIL0 = 10;
+var KEY = "publimax_metal_v1", APPV = "v5", SEUIL0 = 10;
 var MATORDER = ["TUBE ALU","CORNIÈRE ALU","U ALU","PLAT ALU","CROSSLINE ALU","TUBE ACIER","ROND ACIER","FER À BÉTON","PLATINE YAKI (KIT)","PLATINE ACIER","CROSSE D'ANCRAGE"];
 var BARRE = "barres de 6 m", CCLID = "sccl";
 /* Depart du 18/12/2026 : tableau blanc de l'atelier (alu) ; lignes absentes du tableau = grille Excel « ccl alu / ccl acier ».
@@ -329,9 +336,10 @@ var SEED2 = [
  ["CROSSE D'ANCRAGE", "Ø20x400", "", "GALVA", 0, "", null, ""],
  ["CROSSE D'ANCRAGE", "Ø24x400", "", "BRUT", 0, "", null, ""]
 ];
-function seed2Line(r){ return {id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:r[6], tr:r[7] || "", note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]}; }
+var HP = {"250x150":"diag", "400x250":"axe", "400x400":"coins"};
+function seed2Line(r){ return {id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:r[6], tr:r[7] || "", hp:(r[0] === "PLATINE ACIER" ? HP[r[1]] || "" : ""), note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]}; }
 var S, snap = null, toastT = null, view = "stock", mem = null;
-var F = {q:"", mat:"", low:false, chu:false, by:"mat", zone:""};
+var F = {q:"", g:"", mat:"", low:false, chu:false, by:"mat", zone:""};
 var C = {mode:"week", sel:{}, qty:{}, q:""};
 var editId = null;
 
@@ -348,7 +356,7 @@ function seedState(){
   });
   SEED2.forEach(function(r){ lines.push(seed2Line(r)); });
   var md = {}; MATORDER.forEach(function(m){ md[m] = {sup:CCLID, loc:[]}; });
-  return {ver:3, seuil10:1, notes0:1, lot2:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
+  return {ver:3, seuil10:1, notes0:1, lot2:1, hp1:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
 }
 function migrate(o){
   var add = [];
@@ -361,6 +369,7 @@ function migrate(o){
   if (!o.log) o.log = []; if (!o.orders) o.orders = []; if (!o.settings) o.settings = {to:"", cc:"", sig:"Publimax"};
   /* v3 : notes de depart effacees (seulement celles mises par l'appli, pas les tiennes) */
   if (!o.notes0){ var sn = SEED.map(function(r){ return r[5]; }).filter(Boolean); o.lines.forEach(function(l){ if (sn.indexOf(l.note) >= 0) l.note = ""; }); o.notes0 = 1; }
+  if (!o.hp1){ o.lines.forEach(function(l){ if (l.mat === "PLATINE ACIER" && !l.hp && HP[l.fmt]) l.hp = HP[l.fmt]; }); o.hp1 = 1; }
   if (!o.lot2){ SEED2.forEach(function(r){ o.lines.push(seed2Line(r)); }); MATORDER.forEach(function(m){ if (o.matDef && !o.matDef[m]) o.matDef[m] = {sup:CCLID, loc:[]}; }); o.lot2 = 1; }
   if (!o.seuil10){ o.lines.forEach(function(l){ if (!l.chute && l.seuil == null) l.seuil = SEUIL0; }); o.seuil10 = 1; }
   o.lines = o.lines.concat(add); o.ver = 3; return o;
@@ -371,6 +380,9 @@ function load(){
 }
 /* couleur de groupe : alu clair, acier fonce */
 function isAcier(m){ m = plain(m); return m.indexOf("ACIER") >= 0 || m.indexOf("BETON") >= 0 || m.indexOf("CROSSE ") >= 0; }
+var GROUPES = ["ALU", "ACIER", "CROSSLINE", "PLATINE YAKI", "PLATINES ACIER", "CROSSES D'ANCRAGE"];
+function grpOf(m){ m = plain(m); if (m.indexOf("CROSSLINE") >= 0) return "CROSSLINE"; if (m.indexOf("YAKI") >= 0) return "PLATINE YAKI"; if (m.indexOf("PLATINE") >= 0) return "PLATINES ACIER"; if (m.indexOf("CROSSE") >= 0) return "CROSSES D'ANCRAGE"; return isAcier(m) ? "ACIER" : "ALU"; }
+function grpRank(m){ var i = GROUPES.indexOf(grpOf(m)); return i < 0 ? 99 : i; }
 function isPiece(l){ var m = plain(l.mat); return m.indexOf("PLATINE") >= 0 || m.indexOf("CROSSE ") >= 0 || m.indexOf("CROSSE D") >= 0; }
 function uLong(l){ return isPiece(l) ? "pièces" : (plain(l.mat).indexOf("CROSSLINE") >= 0 ? "barres de 3,05 m" : "barres de 6 m"); }
 function uN(l, n){ return n + " " + (isPiece(l) ? "pièce" : "barre") + (n > 1 ? "s" : ""); }
@@ -380,6 +392,16 @@ function plain(x){ x = String(x || "").toUpperCase(); try { x = x.normalize("NFD
 function profKind(m){ m = plain(m); if (m.indexOf("CROSSLINE") >= 0) return "cross"; if (m.indexOf("YAKI") >= 0) return "yaki"; if (m.indexOf("PLATINE") >= 0) return "platine"; if (m.indexOf("CROSSE") >= 0) return "crosse"; if (m.indexOf("CORNIERE") >= 0) return "L"; if (/^U\b/.test(m)) return "U"; if (m.indexOf("PLAT") >= 0) return "plat"; if (m.indexOf("BETON") >= 0) return "beton"; if (m.indexOf("ROND") >= 0) return "rond"; return "tube"; }
 function dimsOf(f){ var m = /(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)/i.exec(String(f || "")); if (m) return [parseFloat(m[1].replace(",", ".")), parseFloat(m[2].replace(",", "."))]; var n = /(\d+(?:[.,]\d+)?)/.exec(String(f || "")); return n ? [parseFloat(n[1].replace(",", ".")), 0] : [0, 0]; }
 /* vignette = coupe du profile, en couleur de la matiere */
+/* platine vue de dessus, proportions reelles ; trous : coins (4), diag (2 en diagonale), axe (2 sur l'axe long, pres des bords courts) */
+function holePat(l){ if (l.hp) return l.hp; var n = /(\d+)\s*trou/.exec(l.tr || ""); return n && +n[1] >= 4 ? "coins" : "axe"; }
+function platSvg(l, d){
+  var L = Math.max(d[0], d[1]) || 1, W = Math.min(d[0], d[1]) || L, k = 34 / L, w = 34, h = Math.max(12, W * k), x = 3, y = (40 - h) / 2, r = 2.6, m = 5.5, c = function(cx, cy){ return ' M' + (cx - r).toFixed(1) + ' ' + cy.toFixed(1) + 'a' + r + ' ' + r + ' 0 1 0 ' + (2 * r) + ' 0a' + r + ' ' + r + ' 0 1 0 -' + (2 * r) + ' 0z'; };
+  var hp = holePat(l), holes = "";
+  if (hp === "coins") holes = c(x + m, y + m) + c(x + w - m, y + m) + c(x + m, y + h - m) + c(x + w - m, y + h - m);
+  else if (hp === "diag") holes = c(x + w - m, y + m) + c(x + m, y + h - m);
+  else holes = c(x + m, y + h / 2) + c(x + w - m, y + h / 2);
+  return '<path fill-rule="evenodd" d="M' + x + ' ' + y.toFixed(1) + 'h' + w + 'v' + h.toFixed(1) + 'h-' + w + 'z' + holes + '"/>';
+}
 function plHtml(l){
   var k = profKind(l.mat), d = dimsOf(l.fmt), bl = plain(l.coul).indexOf("BLANC") >= 0, ac = isAcier(l.mat);
   var fill = bl ? "#FBFBF8" : (ac ? "#4A4F55" : "#B8C0C8"), st = bl ? "#9AA3AB" : (ac ? "#2B2F33" : "#7D8790"), g = "";
@@ -392,7 +414,7 @@ function plHtml(l){
   else if (k === "plat") g = '<rect x="3" y="15" width="34" height="10" rx="1"/>';
   else if (k === "cross") g = '<path fill-rule="evenodd" d="M4 4h32v32H4z M8 8v8h6v4h-6v12h10v-6h4v6h10V20h-6v-4h6V8H22v6h-4V8z"/>';
   else if (k === "yaki") g = '<path d="M14 3h12v34H14z" opacity=".55"/><path d="M17 15h20v10H17z"/>';
-  else if (k === "platine") g = '<path fill-rule="evenodd" d="M4 8h32v24H4z M9 12a2.5 2.5 0 1 0 0.01 0z M31 23a2.5 2.5 0 1 0 0.01 0z"/>';
+  else if (k === "platine") g = platSvg(l, d);
   else if (k === "crosse") g = '<path d="M24 3v22a8 8 0 0 1-16 0v-3" fill="none" stroke-width="5" stroke-linecap="round"/>';
   else if (k === "rond") g = '<circle cx="20" cy="20" r="16"/>';
   else g = '<circle cx="20" cy="20" r="11"/><path d="M11 13l18 14M11 20l18 14M11 6l18 14" stroke-width="2" fill="none"/>';
@@ -414,7 +436,7 @@ function suggest(l){ if ((l.plan || 0) > 0) return l.plan; return Math.max(1, (l
 function matRank(m){ var i = MATORDER.indexOf(m); return i < 0 ? 99 : i; }
 function sortLines(a, b){
   var da = dimsOf(a.fmt), db = dimsOf(b.fmt);
-  return (matRank(a.mat) - matRank(b.mat)) || a.mat.localeCompare(b.mat) || (da[0] - db[0]) || (da[1] - db[1]) || String(a.coul).localeCompare(String(b.coul)) ||
+  return (grpRank(a.mat) - grpRank(b.mat)) || (matRank(a.mat) - matRank(b.mat)) || a.mat.localeCompare(b.mat) || (da[0] - db[0]) || (da[1] - db[1]) || String(a.coul).localeCompare(String(b.coul)) ||
     ((parseFloat(String(a.ep).replace(",", ".")) || 0) - (parseFloat(String(b.ep).replace(",", ".")) || 0)) ||
     a.coul.localeCompare(b.coul, "fr", {numeric:true}) || ((a.chute ? 1 : 0) - (b.chute ? 1 : 0)) || String(a.fmt).localeCompare(String(b.fmt), "fr", {numeric:true});
 }
@@ -497,7 +519,7 @@ function renderStock(){
   var mats = [], q = F.q.toLowerCase(), byZone = F.by === "zone";
   S.lines.slice().sort(sortLines).forEach(function(l){ if (mats.indexOf(l.mat) < 0) mats.push(l.mat); });
   var ls = S.lines.filter(function(l){
-    return (byZone || !F.mat || l.mat === F.mat) && (F.chu ? l.chute : !l.chute) && (!F.low || under(l) || l.pend > 0 || (l.plan || 0) > 0) && (!q || lineText(l).indexOf(q) >= 0);
+    return (byZone || ((!F.g || grpOf(l.mat) === F.g) && (!F.mat || l.mat === F.mat))) && (F.chu ? l.chute : !l.chute) && (!F.low || under(l) || l.pend > 0 || (l.plan || 0) > 0) && (!q || lineText(l).indexOf(q) >= 0);
   });
   /* chutes sans barre entiere : une seule carte par matiere, quantite "C" */
   if (!F.chu && !F.low){
@@ -509,22 +531,35 @@ function renderStock(){
   var h = "";
   if (S.hint) h += '<div class="hint"><span>Départ : le tableau blanc de l\'atelier, relevé le ' + esc(S.seed) + ' sur tes photos. Les lignes absentes du tableau (plats alu, acier) viennent de ta grille Excel. Crossline, platines et crosses partent à 0 : compte-les. Recompte au premier passage devant les racks. Seuil de commande à 10 sur les barres, aucun sur les pièces : touche une ligne pour l\'ajuster.</span><button type="button" data-act="hint">OK</button></div>';
   if (!storeOk) h += '<div class="hint" style="background:var(--bad-soft)"><span>Ce navigateur refuse d\'enregistrer. Les chiffres seront perdus à la fermeture. Sors du mode privé.</span></div>';
-  h += '<div class="tools"><input class="search" id="q" type="search" placeholder="Chercher (30x30, cornière, blanc, acier…)" value="' + esc(F.q) + '" aria-label="Chercher">';
+  h += '<div class="tools"><input class="search" id="q" type="search" placeholder="Chercher (30x30, cornière, blanc, Yaki…)" value="' + esc(F.q) + '" aria-label="Chercher">';
   h += '<div class="seg" style="margin:0"><button type="button" data-a="by" data-v="mat" aria-pressed="' + (!byZone) + '">Par profilé</button><button type="button" data-a="by" data-v="zone" aria-pressed="' + byZone + '">Par zone</button></div>';
+  if (!byZone){
+    h += '<div class="gfam"><button type="button" data-g="" aria-pressed="' + (!F.g) + '">Tout</button>';
+    GROUPES.forEach(function(g){ var n = S.lines.filter(function(l){ return !l.chute && grpOf(l.mat) === g; }).length; if (n) h += '<button type="button" data-g="' + esc(g) + '" aria-pressed="' + (F.g === g) + '">' + esc(g) + '<small>' + n + '</small></button>'; });
+    h += '</div>';
+  }
   h += '<div class="chips">';
   if (byZone){
     h += '<button class="chip" type="button" data-a="zone" data-v="" aria-pressed="' + (!F.zone) + '">Toutes</button>';
     S.zones.forEach(function(z){ h += '<button class="chip" type="button" data-a="zone" data-v="' + esc(z) + '" aria-pressed="' + (F.zone === z) + '">' + esc(z) + '</button>'; });
     h += '<button class="chip" type="button" data-a="zone" data-v="__none" aria-pressed="' + (F.zone === "__none") + '">Sans emplacement</button>';
   } else {
-    h += '<button class="chip" type="button" data-m="" aria-pressed="' + (!F.mat) + '">Tout</button>';
-    mats.forEach(function(m){ h += '<button class="chip mc" style="--tc:' + matC(m) + '" type="button" data-m="' + esc(m) + '" aria-pressed="' + (F.mat === m) + '">' + esc(m) + '</button>'; });
+    var sub = F.g ? mats.filter(function(m){ return grpOf(m) === F.g; }) : [];
+    if (sub.length > 1){
+      h += '<button class="chip" type="button" data-m="" aria-pressed="' + (!F.mat) + '">Tout ' + esc(F.g.toLowerCase()) + '</button>';
+      sub.forEach(function(m){ h += '<button class="chip mc" style="--tc:' + matC(m) + '" type="button" data-m="' + esc(m) + '" aria-pressed="' + (F.mat === m) + '">' + esc(m.replace(/ (ALU|ACIER)$/, "")) + '</button>'; });
+    }
   }
   h += '<button class="chip alert" type="button" data-low="1" aria-pressed="' + F.low + '">Sous seuil / en commande</button></div></div>';
   if (!byZone){
     if (!ls.length) h += '<div class="empty">Rien pour ce filtre.</div>';
-    var cur = null;
-    ls.forEach(function(l){ if (l.mat !== cur){ cur = l.mat; h += '<div class="grp mc" style="--tc:' + matC(cur) + '">' + esc(cur) + '</div>'; } h += cardHtml(l); });
+    var cur = null, cg = null;
+    ls.forEach(function(l){
+      var g = grpOf(l.mat);
+      if (g !== cg){ cg = g; h += '<div class="gtit">' + esc(g) + '</div>'; }
+      if (l.mat !== cur){ cur = l.mat; if (mats.filter(function(m){ return grpOf(m) === g; }).length > 1) h += '<div class="grp mc" style="--tc:' + matC(cur) + '">' + esc(cur) + '</div>'; }
+      h += cardHtml(l);
+    });
   } else {
     var en = [];
     ls.forEach(function(l){
@@ -724,6 +759,7 @@ $("#main").addEventListener("click", function(e){
   if ((b = t.closest("[data-d]"))){ var l = byId(b.dataset.id), pp = palOf(b.dataset.id);
     if (pp && parseInt(b.dataset.d, 10) < 0 && l.qty > 0){ openPal(pp.id, l.id, true); return; } setQty(b.dataset.id, l.qty + parseInt(b.dataset.d, 10), parseInt(b.dataset.d, 10) > 0 ? "entree" : "sortie"); return; }
   if ((b = t.closest("[data-edit]"))){ openSheet(b.dataset.edit); return; }
+  if ((b = t.closest("[data-g]"))){ F.g = b.dataset.g; F.mat = ""; renderStock(); return; }
   if ((b = t.closest("[data-m]"))){ F.mat = b.dataset.m; renderStock(); return; }
   if ((b = t.closest("[data-low]"))){ F.low = !F.low; renderStock(); return; }
   if ((b = t.closest("[data-chu]"))){ F.chu = !F.chu; renderStock(); return; }

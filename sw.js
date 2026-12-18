@@ -1,6 +1,6 @@
 /* Cache hors ligne. Changer VERSION a chaque nouvelle version de index.html.
    Reseau d'abord, sans le cache HTTP de GitHub Pages (10 min), sinon la page ressert l'ancienne version. */
-var VERSION = "pmx-metal-v4";
+var VERSION = "pmx-metal-v5";
 var FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(VERSION).then(function(c){ return c.addAll(FILES); }).then(function(){ return self.skipWaiting(); }));
