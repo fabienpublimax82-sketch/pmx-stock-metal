@@ -265,7 +265,7 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_metal_v1", APPV = "v2", SEUIL0 = 10;
+var KEY = "publimax_metal_v1", APPV = "v3", SEUIL0 = 10;
 var MATORDER = ["TUBE ALU","CORNIÈRE ALU","U ALU","PLAT ALU","TUBE ACIER","ROND ACIER","FER À BÉTON"];
 var BARRE = "barres de 6 m", CCLID = "sccl";
 /* Depart du 18/12/2026 : tableau blanc de l'atelier (alu) ; lignes absentes du tableau = grille Excel « ccl alu / ccl acier ».
@@ -329,10 +329,10 @@ function num(v, def){ var n = parseInt(String(v).replace(/[^0-9\-]/g, ""), 10); 
 function seedState(){
   var lines = [];
   SEED.forEach(function(r){
-    lines.push({id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:SEUIL0, note:r[5]||"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]});
+    lines.push({id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:SEUIL0, note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]});
   });
   var md = {}; MATORDER.forEach(function(m){ md[m] = {sup:CCLID, loc:[]}; });
-  return {ver:3, seuil10:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
+  return {ver:3, seuil10:1, notes0:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
 }
 function migrate(o){
   var add = [];
@@ -343,6 +343,8 @@ function migrate(o){
   });
   if (!o.sups) o.sups = []; if (!o.zones) o.zones = ["Racks profilés", "Rack alu laqué"]; if (!o.matDef) o.matDef = {}; if (!o.deliv) o.deliv = []; if (!o.pals) o.pals = [];
   if (!o.log) o.log = []; if (!o.orders) o.orders = []; if (!o.settings) o.settings = {to:"", cc:"", sig:"Publimax"};
+  /* v3 : notes de depart effacees (seulement celles mises par l'appli, pas les tiennes) */
+  if (!o.notes0){ var sn = SEED.map(function(r){ return r[5]; }).filter(Boolean); o.lines.forEach(function(l){ if (sn.indexOf(l.note) >= 0) l.note = ""; }); o.notes0 = 1; }
   if (!o.seuil10){ o.lines.forEach(function(l){ if (!l.chute && l.seuil == null) l.seuil = SEUIL0; }); o.seuil10 = 1; }
   o.lines = o.lines.concat(add); o.ver = 3; return o;
 }
