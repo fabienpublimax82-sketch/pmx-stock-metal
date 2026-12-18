@@ -246,7 +246,7 @@ nav.bar .n[hidden]{display:none}
       <div class="field" hidden><label for="ffam">Teinte</label><select id="ffam"><option value="">-</option><option>IVO</option><option>JAU</option><option>ROG</option><option>BLE</option><option>VET</option><option>GRI</option><option>NOR</option><option>MET</option><option>ORG</option><option>B&amp;W</option></select></div>
     </div>
     <div class="field" id="fsupw"><label for="fsup">Fournisseur</label><select id="fsup"></select></div>
-    <div class="field"><label>Emplacements : zone / étage (0 = sol) / colonne (A = à gauche)</label><div id="flocs"></div><button class="btn" type="button" id="flocadd" style="width:100%">+ Emplacement</button><label class="chk"><input type="checkbox" id="fall"> Appliquer fournisseur et emplacements à tout ce profilé</label></div>
+    <div class="field"><label>Emplacements : zone, puis étage (0 = sol) et colonne (A = à gauche) si tu veux préciser</label><div id="flocs"></div><button class="btn" type="button" id="flocadd" style="width:100%">+ Emplacement</button><label class="chk"><input type="checkbox" id="fall"> Appliquer fournisseur et emplacements à tout ce profilé</label></div>
     <div class="field" id="fseuilw"><label for="fseuil">Seuil de commande (alerte quand la quantité est à ce niveau ou en dessous)</label><input id="fseuil" inputmode="numeric" placeholder="vide = pas d'alerte"></div>
     <div class="field"><label for="fnote">Note</label><input id="fnote" placeholder="code fournisseur, client…"></div>
     <div class="err" id="ferr"></div>
@@ -272,7 +272,7 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_metal_v1", APPV = "v6", SEUIL0 = 10;
+var KEY = "publimax_metal_v1", APPV = "v7", SEUIL0 = 10;
 var MATORDER = ["TUBE ALU","CORNIÈRE ALU","U ALU","PLAT ALU","CROSSLINE ALU","TUBE ACIER","ROND ACIER","FER À BÉTON","PLATINE YAKI (KIT)","PLATINE ACIER","CROSSE D'ANCRAGE"];
 var BARRE = "barres de 6 m", CCLID = "sccl";
 /* Depart du 18/12/2026 : tableau blanc de l'atelier (alu) ; lignes absentes du tableau = grille Excel « ccl alu / ccl acier ».
@@ -337,7 +337,7 @@ var SEED2 = [
  ["CROSSE D'ANCRAGE", "Ø24x400", "", "BRUT", 0, "", null, ""]
 ];
 var HP = {"250x150":"axe", "400x250":"axe", "400x400":"coins"};
-function seed2Line(r){ return {id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:r[6], tr:r[7] || "", hp:(r[0] === "PLATINE ACIER" ? HP[r[1]] || "" : ""), note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]}; }
+function seed2Line(r){ return {id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:r[6], tr:r[7] || "", hp:(r[0] === "PLATINE ACIER" ? HP[r[1]] || "" : ""), note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:locDef(r[0])}; }
 var S, snap = null, toastT = null, view = "stock", mem = null;
 var F = {q:"", g:"", mat:"", low:false, chu:false, by:"mat", zone:""};
 var C = {mode:"week", sel:{}, qty:{}, q:""};
@@ -352,11 +352,11 @@ function num(v, def){ var n = parseInt(String(v).replace(/[^0-9\-]/g, ""), 10); 
 function seedState(){
   var lines = [];
   SEED.forEach(function(r){
-    lines.push({id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:SEUIL0, note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]});
+    lines.push({id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:SEUIL0, note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:locDef(r[0])});
   });
   SEED2.forEach(function(r){ lines.push(seed2Line(r)); });
-  var md = {}; MATORDER.forEach(function(m){ md[m] = {sup:CCLID, loc:[]}; });
-  return {ver:3, seuil10:1, notes0:1, lot2:1, hp1:1, hp2:1, noirac:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
+  var md = {}; MATORDER.forEach(function(m){ md[m] = {sup:CCLID, loc:locDef(m)}; });
+  return {ver:3, empl1:1, seuil10:1, notes0:1, lot2:1, hp1:1, hp2:1, noirac:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:ZONES0.slice(), matDef:md, deliv:[], pals:[]};
 }
 function migrate(o){
   var add = [];
@@ -374,6 +374,13 @@ function migrate(o){
   if (!o.hp1){ o.lines.forEach(function(l){ if (l.mat === "PLATINE ACIER" && !l.hp && HP[l.fmt]) l.hp = HP[l.fmt]; }); o.hp1 = 1; }
   if (!o.lot2){ SEED2.forEach(function(r){ o.lines.push(seed2Line(r)); }); MATORDER.forEach(function(m){ if (o.matDef && !o.matDef[m]) o.matDef[m] = {sup:CCLID, loc:[]}; }); o.lot2 = 1; }
   if (!o.seuil10){ o.lines.forEach(function(l){ if (!l.chute && l.seuil == null) l.seuil = SEUIL0; }); o.seuil10 = 1; }
+  if (!o.empl1){
+    o.lines.concat(add).forEach(function(l){ l.loc = locDef(l.mat); });
+    MATORDER.forEach(function(m){ if (!o.matDef[m]) o.matDef[m] = {sup:CCLID, loc:[]}; o.matDef[m].loc = locDef(m); });
+    Object.keys(o.matDef).forEach(function(m){ o.matDef[m].loc = locDef(m); });
+    var keep = (o.zones || []).filter(function(z){ return ZONES0.indexOf(z) < 0 && ["Racks profilés", "Rack alu laqué"].indexOf(z) < 0; });
+    o.zones = ZONES0.concat(keep); o.empl1 = 1;
+  }
   o.lines = o.lines.concat(add); o.ver = 3; return o;
 }
 function load(){
@@ -384,6 +391,7 @@ function load(){
 function isAcier(m){ m = plain(m); return m.indexOf("ACIER") >= 0 || m.indexOf("BETON") >= 0 || m.indexOf("CROSSE ") >= 0; }
 var GROUPES = ["ALU", "ACIER", "CROSSLINE", "PLATINE YAKI", "PLATINES ACIER", "CROSSES D'ANCRAGE"];
 function grpOf(m){ m = plain(m); if (m.indexOf("CROSSLINE") >= 0) return "CROSSLINE"; if (m.indexOf("YAKI") >= 0) return "PLATINE YAKI"; if (m.indexOf("PLATINE") >= 0) return "PLATINES ACIER"; if (m.indexOf("CROSSE") >= 0) return "CROSSES D'ANCRAGE"; return isAcier(m) ? "ACIER" : "ALU"; }
+var ZONES0 = ["ALU", "ACIER", "PLATINE"]; function zoneOf(m){ var g = grpOf(m); return g === "ALU" || g === "ACIER" ? g : "PLATINE"; } function locDef(m){ return [{z:zoneOf(m), e:null, c:""}]; }
 function grpRank(m){ var i = GROUPES.indexOf(grpOf(m)); return i < 0 ? 99 : i; }
 function isPiece(l){ var m = plain(l.mat); return m.indexOf("PLATINE") >= 0 || m.indexOf("CROSSE ") >= 0 || m.indexOf("CROSSE D") >= 0; }
 function uLong(l){ return isPiece(l) ? "pièces" : (plain(l.mat).indexOf("CROSSLINE") >= 0 ? "barres de 3,05 m" : "barres de 6 m"); }
@@ -585,12 +593,12 @@ function renderStock(){
     });
     en = en.filter(function(x){ return !F.zone || (F.zone === "__none" ? x.none : x.z === F.zone); });
     var zr = function(z){ var i = S.zones.indexOf(z); return z === "Sans emplacement" ? 999 : (i < 0 ? 500 : i); };
-    en.sort(function(a, b){ return (zr(a.z) - zr(b.z)) || a.z.localeCompare(b.z, "fr") || (a.e - b.e) || a.c.localeCompare(b.c) || sortLines(a.l, b.l); });
+    en.sort(function(a, b){ return (zr(a.z) - zr(b.z)) || a.z.localeCompare(b.z, "fr") || ((a.e == null ? -1 : a.e) - (b.e == null ? -1 : b.e)) || String(a.c || "").localeCompare(String(b.c || "")) || sortLines(a.l, b.l); });
     if (!en.length) h += '<div class="empty">Rien pour ce filtre.</div>';
     var cz = null, cs = null;
     en.forEach(function(x){
       if (x.z !== cz){ cz = x.z; cs = null; h += '<div class="grp" style="font-size:14px">' + esc(cz) + '</div>'; }
-      if (!x.none){ var k = x.e + "|" + x.c; if (k !== cs){ cs = k; h += '<div class="s" style="margin:8px 0 4px;font-weight:bold;color:var(--muted)">' + (x.e === 0 ? "Sol" : "Étage " + x.e) + ' · colonne ' + esc(x.c) + '</div>'; } }
+      if (!x.none && (x.e != null || x.c)){ var k = x.e + "|" + x.c; if (k !== cs){ cs = k; h += '<div class="s" style="margin:8px 0 4px;font-weight:bold;color:var(--muted)">' + [x.e == null ? "" : (x.e === 0 ? "Sol" : "Étage " + x.e), x.c ? "colonne " + esc(x.c) : ""].filter(Boolean).join(" · ") + '</div>'; } }
       h += cardHtml(x.l);
     });
   }
@@ -908,7 +916,7 @@ var A = {}, CH = {};
 var FS = {sel:""}, SF = {id:""}, LV = {f:"open"}, DV = null, DN = {sup:"", q:"", qty:{}}, PCTX = null, URLS = {};
 function supById(id){ return (S.sups || []).filter(function(x){ return x.id === id; })[0]; }
 function supName(id){ var s = supById(id); return s ? s.name : (id ? "Fournisseur supprimé" : "Sans fournisseur"); }
-function locTxt(o){ return o.z + " · " + (o.e === 0 ? "sol" : "étage " + o.e) + " · " + o.c; }
+function locTxt(o){ var t = o.z; if (o.e != null) t += " · " + (o.e === 0 ? "sol" : "étage " + o.e); if (o.c) t += " · " + o.c; return t; }
 function delivById(id){ return (S.deliv || []).filter(function(d){ return d.id === id; })[0]; }
 function remOf(d){ return d.items.reduce(function(a, i){ return a + Math.max(0, i.att - i.recu); }, 0); }
 function dStatus(d){ if (d.closed) return "done"; if (!d.hist.length) return "wait"; return remOf(d) > 0 ? "rel" : "done"; }
@@ -1261,21 +1269,21 @@ A.gowk = function(){ view = "wk"; render(); window.scrollTo(0, 0); };
 /* ---------- emplacements dans la fiche barre ---------- */
 function locRowHtml(o){
   var zs = S.zones.slice(); if (o.z && zs.indexOf(o.z) < 0) zs.push(o.z);
-  var cs = ""; for (var i = 0; i < 26; i++){ var c = String.fromCharCode(65 + i); cs += '<option' + (c === o.c ? " selected" : "") + '>' + c + '</option>'; }
-  return '<div class="locrow"><select class="lz" aria-label="Zone">' + zs.map(function(z){ return '<option' + (z === o.z ? " selected" : "") + '>' + esc(z) + '</option>'; }).join("") + '</select><input class="le" type="number" min="0" max="9" inputmode="numeric" value="' + o.e + '" aria-label="Étage (0 = sol)"><select class="lc" aria-label="Colonne">' + cs + '</select><button type="button" class="btn" data-del-loc style="flex:none;padding:8px 12px" aria-label="Retirer">×</button></div>';
+  var cs = '<option value=""' + (!o.c ? " selected" : "") + '>col.</option>'; for (var i = 0; i < 26; i++){ var c = String.fromCharCode(65 + i); cs += '<option' + (c === o.c ? " selected" : "") + '>' + c + '</option>'; }
+  return '<div class="locrow"><select class="lz" aria-label="Zone">' + zs.map(function(z){ return '<option' + (z === o.z ? " selected" : "") + '>' + esc(z) + '</option>'; }).join("") + '</select><input class="le" type="number" min="0" max="9" inputmode="numeric" placeholder="ét." value="' + (o.e == null ? "" : o.e) + '" aria-label="Étage (0 = sol), facultatif"><select class="lc" aria-label="Colonne">' + cs + '</select><button type="button" class="btn" data-del-loc style="flex:none;padding:8px 12px" aria-label="Retirer">×</button></div>';
 }
 function setLocs(arr){ $("#flocs").innerHTML = arr.map(locRowHtml).join(""); }
 function collectLocs(){
   var out = [], rows = $("#flocs").querySelectorAll(".locrow");
   for (var i = 0; i < rows.length; i++){
-    var z = rows[i].querySelector(".lz").value, e = Math.max(0, Math.min(9, num(rows[i].querySelector(".le").value, 0))), c = rows[i].querySelector(".lc").value;
+    var z = rows[i].querySelector(".lz").value, ev = rows[i].querySelector(".le").value.trim(), e = ev === "" ? null : Math.max(0, Math.min(9, num(ev, 0))), c = rows[i].querySelector(".lc").value;
     if (z) out.push({z:z, e:e, c:c});
   }
   return out;
 }
 $("#flocadd").addEventListener("click", function(){
   var cur = collectLocs(), last = cur[cur.length - 1];
-  cur.push({z:last ? last.z : (S.zones[0] || ""), e:last ? last.e : 0, c:last ? last.c : "A"}); setLocs(cur);
+  cur.push({z:last ? last.z : (S.zones[0] || ""), e:last ? last.e : null, c:last ? last.c : ""}); setLocs(cur);
 });
 $("#flocs").addEventListener("click", function(e){ var b = e.target.closest("[data-del-loc]"); if (b) b.closest(".locrow").remove(); });
 function fillSup(v){ $("#fsup").innerHTML = '<option value="">Aucun</option>' + S.sups.map(function(s){ return '<option value="' + s.id + '"' + (s.id === v ? " selected" : "") + '>' + esc(s.name) + '</option>'; }).join(""); }
