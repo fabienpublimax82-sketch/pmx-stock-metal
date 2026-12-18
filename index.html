@@ -217,7 +217,7 @@ nav.bar .n[hidden]{display:none}
   <button type="button" data-v="set">Réglages</button>
 </nav>
 <main id="main"></main>
-<div class="fabs" id="fabs"><button class="fab alt" id="fabc" type="button" hidden>+ Chute</button><button class="fab" id="fab" type="button">+ Profilé</button></div>
+<div class="fabs" id="fabs"><button class="fab alt" id="fabc" type="button" hidden>+ Chute</button><button class="fab" id="fab" type="button">+ Article</button></div>
 
 <div class="sheet" id="sheet" hidden>
   <form class="panel" id="f" autocomplete="off">
@@ -225,7 +225,7 @@ nav.bar .n[hidden]{display:none}
     <div class="field" hidden><label for="ftype">Type</label><select id="ftype"><option value="barre">Barre entière</option><option value="chute">Chute</option></select></div>
     <div class="field" id="fsrcw" hidden><label for="fsrc">Chute taillée dans une barre (facultatif)</label><select id="fsrc"></select><label class="chk"><input type="checkbox" id="fretire"> Retirer 1 barre du stock</label></div>
     <div class="g2">
-      <div class="field"><label for="fmat">Profilé</label><input id="fmat" list="matl" placeholder="TUBE ALU"></div>
+      <div class="field"><label for="fmat">Famille</label><input id="fmat" list="matl" placeholder="TUBE ALU"></div>
       <div class="field"><label for="ffmt" id="ffmtl">Dimensions (mm)</label><input id="ffmt" placeholder="30x30, 20, Ø10"></div>
     </div>
     <datalist id="matl"></datalist>
@@ -235,7 +235,7 @@ nav.bar .n[hidden]{display:none}
     </div>
     <datalist id="coull"><option value="BLANC"><option value="NOIR"><option value="GALVA"></datalist>
     <div class="g2">
-      <div class="field"><label for="fqty">Barres de 6 m</label><input id="fqty" inputmode="numeric" placeholder="0"></div>
+      <div class="field"><label for="fqty" id="fqtyl">Quantité</label><input id="fqty" inputmode="numeric" placeholder="0"></div>
       <div class="field" hidden><label for="ffam">Teinte</label><select id="ffam"><option value="">-</option><option>IVO</option><option>JAU</option><option>ROG</option><option>BLE</option><option>VET</option><option>GRI</option><option>NOR</option><option>MET</option><option>ORG</option><option>B&amp;W</option></select></div>
     </div>
     <div class="field" id="fsupw"><label for="fsup">Fournisseur</label><select id="fsup"></select></div>
@@ -265,8 +265,8 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_metal_v1", APPV = "v3", SEUIL0 = 10;
-var MATORDER = ["TUBE ALU","CORNIÈRE ALU","U ALU","PLAT ALU","TUBE ACIER","ROND ACIER","FER À BÉTON"];
+var KEY = "publimax_metal_v1", APPV = "v4", SEUIL0 = 10;
+var MATORDER = ["TUBE ALU","CORNIÈRE ALU","U ALU","PLAT ALU","CROSSLINE ALU","TUBE ACIER","ROND ACIER","FER À BÉTON","PLATINE YAKI (KIT)","PLATINE ACIER","CROSSE D'ANCRAGE"];
 var BARRE = "barres de 6 m", CCLID = "sccl";
 /* Depart du 18/12/2026 : tableau blanc de l'atelier (alu) ; lignes absentes du tableau = grille Excel « ccl alu / ccl acier ».
    [famille, dimensions, epaisseur paroi, couleur, barres, note] ; B du tableau = BLANC */
@@ -315,6 +315,21 @@ var SEED = [
  ["FER À BÉTON", "Ø10", "", "", 3, XL],
  ["FER À BÉTON", "Ø20", "", "", 3, XL]
 ];
+/* lot 2 du 18/12 (photos de Fabien), tout à 0 : [famille, dimensions, epaisseur, finition, qte, note, seuil, trous] */
+var SEED2 = [
+ ["CROSSLINE ALU", "", "", "BLANC", 0, "", 10, ""],
+ ["CROSSLINE ALU", "", "", "NOIR", 0, "", 10, ""],
+ ["CROSSLINE ALU", "", "", "BRUT", 0, "", 10, ""],
+ ["PLATINE YAKI (KIT)", "tube 90", "", "BLANC", 0, "", null, ""],
+ ["PLATINE YAKI (KIT)", "tube 210", "", "BLANC", 0, "", null, ""],
+ ["PLATINE YAKI (KIT)", "tube 480", "", "BLANC", 0, "", null, ""],
+ ["PLATINE ACIER", "250x150", "?", "", 0, "", null, "2 trous"],
+ ["PLATINE ACIER", "400x250", "?", "", 0, "", null, "2 trous"],
+ ["PLATINE ACIER", "400x400", "?", "", 0, "", null, "4 trous"],
+ ["CROSSE D'ANCRAGE", "Ø20x400", "", "GALVA", 0, "", null, ""],
+ ["CROSSE D'ANCRAGE", "Ø24x400", "", "BRUT", 0, "", null, ""]
+];
+function seed2Line(r){ return {id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:r[6], tr:r[7] || "", note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]}; }
 var S, snap = null, toastT = null, view = "stock", mem = null;
 var F = {q:"", mat:"", low:false, chu:false, by:"mat", zone:""};
 var C = {mode:"week", sel:{}, qty:{}, q:""};
@@ -331,8 +346,9 @@ function seedState(){
   SEED.forEach(function(r){
     lines.push({id:uid(), mat:r[0], fmt:r[1], ep:r[2], coul:r[3], qty:r[4], seuil:SEUIL0, note:"", pend:0, plan:0, fam:"", chute:false, sup:CCLID, loc:[]});
   });
+  SEED2.forEach(function(r){ lines.push(seed2Line(r)); });
   var md = {}; MATORDER.forEach(function(m){ md[m] = {sup:CCLID, loc:[]}; });
-  return {ver:3, seuil10:1, notes0:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
+  return {ver:3, seuil10:1, notes0:1, lot2:1, seed:"18/12/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[{id:CCLID, name:"CCL", mail:"", tel:"", note:"fournisseur de l'acier et de l'alu (à confirmer)"}], zones:["Racks profilés", "Rack alu laqué"], matDef:md, deliv:[], pals:[]};
 }
 function migrate(o){
   var add = [];
@@ -345,6 +361,7 @@ function migrate(o){
   if (!o.log) o.log = []; if (!o.orders) o.orders = []; if (!o.settings) o.settings = {to:"", cc:"", sig:"Publimax"};
   /* v3 : notes de depart effacees (seulement celles mises par l'appli, pas les tiennes) */
   if (!o.notes0){ var sn = SEED.map(function(r){ return r[5]; }).filter(Boolean); o.lines.forEach(function(l){ if (sn.indexOf(l.note) >= 0) l.note = ""; }); o.notes0 = 1; }
+  if (!o.lot2){ SEED2.forEach(function(r){ o.lines.push(seed2Line(r)); }); MATORDER.forEach(function(m){ if (o.matDef && !o.matDef[m]) o.matDef[m] = {sup:CCLID, loc:[]}; }); o.lot2 = 1; }
   if (!o.seuil10){ o.lines.forEach(function(l){ if (!l.chute && l.seuil == null) l.seuil = SEUIL0; }); o.seuil10 = 1; }
   o.lines = o.lines.concat(add); o.ver = 3; return o;
 }
@@ -353,11 +370,14 @@ function load(){
   return seedState();
 }
 /* couleur de groupe : alu clair, acier fonce */
-function isAcier(m){ m = plain(m); return m.indexOf("ACIER") >= 0 || m.indexOf("BETON") >= 0; }
+function isAcier(m){ m = plain(m); return m.indexOf("ACIER") >= 0 || m.indexOf("BETON") >= 0 || m.indexOf("CROSSE ") >= 0; }
+function isPiece(l){ var m = plain(l.mat); return m.indexOf("PLATINE") >= 0 || m.indexOf("CROSSE ") >= 0 || m.indexOf("CROSSE D") >= 0; }
+function uLong(l){ return isPiece(l) ? "pièces" : (plain(l.mat).indexOf("CROSSLINE") >= 0 ? "barres de 3,05 m" : "barres de 6 m"); }
+function uN(l, n){ return n + " " + (isPiece(l) ? "pièce" : "barre") + (n > 1 ? "s" : ""); }
 function colorOf(l){ return isAcier(l.mat) ? "#9AA3AB" : "#C9D3DC"; }
 var FAM = {};
 function plain(x){ x = String(x || "").toUpperCase(); try { x = x.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {} return x; }
-function profKind(m){ m = plain(m); if (m.indexOf("CORNIERE") >= 0) return "L"; if (/^U\b/.test(m)) return "U"; if (m.indexOf("PLAT") >= 0) return "plat"; if (m.indexOf("BETON") >= 0) return "beton"; if (m.indexOf("ROND") >= 0) return "rond"; return "tube"; }
+function profKind(m){ m = plain(m); if (m.indexOf("CROSSLINE") >= 0) return "cross"; if (m.indexOf("YAKI") >= 0) return "yaki"; if (m.indexOf("PLATINE") >= 0) return "platine"; if (m.indexOf("CROSSE") >= 0) return "crosse"; if (m.indexOf("CORNIERE") >= 0) return "L"; if (/^U\b/.test(m)) return "U"; if (m.indexOf("PLAT") >= 0) return "plat"; if (m.indexOf("BETON") >= 0) return "beton"; if (m.indexOf("ROND") >= 0) return "rond"; return "tube"; }
 function dimsOf(f){ var m = /(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)/i.exec(String(f || "")); if (m) return [parseFloat(m[1].replace(",", ".")), parseFloat(m[2].replace(",", "."))]; var n = /(\d+(?:[.,]\d+)?)/.exec(String(f || "")); return n ? [parseFloat(n[1].replace(",", ".")), 0] : [0, 0]; }
 /* vignette = coupe du profile, en couleur de la matiere */
 function plHtml(l){
@@ -370,6 +390,10 @@ function plHtml(l){
   else if (k === "L") g = '<path d="M5 5h6v24h24v6H5z"/>';
   else if (k === "U") g = '<path d="M5 7h6v22h18V7h6v28H5z"/>';
   else if (k === "plat") g = '<rect x="3" y="15" width="34" height="10" rx="1"/>';
+  else if (k === "cross") g = '<path fill-rule="evenodd" d="M4 4h32v32H4z M8 8v8h6v4h-6v12h10v-6h4v6h10V20h-6v-4h6V8H22v6h-4V8z"/>';
+  else if (k === "yaki") g = '<path d="M14 3h12v34H14z" opacity=".55"/><path d="M17 15h20v10H17z"/>';
+  else if (k === "platine") g = '<path fill-rule="evenodd" d="M4 8h32v24H4z M9 12a2.5 2.5 0 1 0 0.01 0z M31 23a2.5 2.5 0 1 0 0.01 0z"/>';
+  else if (k === "crosse") g = '<path d="M24 3v22a8 8 0 0 1-16 0v-3" fill="none" stroke-width="5" stroke-linecap="round"/>';
   else if (k === "rond") g = '<circle cx="20" cy="20" r="16"/>';
   else g = '<circle cx="20" cy="20" r="11"/><path d="M11 13l18 14M11 20l18 14M11 6l18 14" stroke-width="2" fill="none"/>';
   return '<svg class="pf" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" fill="' + fill + '" stroke="' + st + '" stroke-width="1.5" stroke-linejoin="round">' + g + '</svg>';
@@ -382,7 +406,7 @@ function save(){
 }
 function dimTxt(l){ var f = String(l.fmt || ""); return (f + (l.ep ? "x" + l.ep : "")).replace(/x/gi, " x "); }
 function label(l){ return (l.mat + " " + dimTxt(l) + " " + (l.coul || "")).replace(/\s+/g, " ").trim(); }
-function title(l){ return [dimTxt(l), l.coul ? l.coul.charAt(0) + l.coul.slice(1).toLowerCase() : ""].filter(Boolean).join(" · "); }
+function title(l){ return [dimTxt(l), l.tr || "", l.coul ? l.coul.charAt(0) + l.coul.slice(1).toLowerCase() : ""].filter(Boolean).join(" · ") || l.mat; }
 function fmtShow(f){ return String(f || "").replace(/x/i, " x "); }
 function under(l){ return !l.chute && l.seuil != null && l.qty <= l.seuil; }
 function needs(l){ return !l.chute && ((l.plan || 0) > 0 || (l.seuil != null && (l.qty + (l.pend || 0)) <= l.seuil)); }
@@ -425,7 +449,7 @@ function setQty(id, nq, kind){
   if (kind === "entree") l.pend = Math.max(0, (l.pend || 0) - d);
   addLog(id, kind, d, nq);
   save(); renderBadge(); if (view === "stock") renderStock();
-  toast((d > 0 ? "+" : "") + d + " · " + label(l) + " : " + nq + " barre" + (nq > 1 ? "s" : ""), true);
+  toast((d > 0 ? "+" : "") + d + " · " + label(l) + " : " + uN(l, nq), true);
 }
 function toast(msg, undo){
   $("#tmsg").textContent = msg; $("#tundo").hidden = !undo; $("#toast").hidden = false;
@@ -464,7 +488,7 @@ function cardHtml(l){
   if (l.chute) b += '<span class="badge chu">Chute</span>';
   var tg = (l.loc || []).map(function(o){ return '<span class="tag">' + esc(locTxt(o)) + '</span>'; }).join("");
   return '<article class="card' + (under(l) ? " low" : "") + (l.chute ? " chute" : "") + '" style="--tc:' + colorOf(l) + '">' + plHtml(l) + '<div class="info"><div data-edit="' + l.id + '"><div class="t">' + esc(title(l)) + '</div><div class="s">' +
-    [l.seuil != null ? 'seuil ' + l.seuil : '', l.sup ? esc(supName(l.sup)) : '', l.note ? esc(l.note) : ''].filter(Boolean).join(' · ') + '</div>' + (tg || b ? '<div>' + tg + b + '</div>' : '') + '</div>' + icsHtml(l) + '</div>' +
+    [uLong(l), l.seuil != null ? 'seuil ' + l.seuil : '', l.sup ? esc(supName(l.sup)) : '', l.note ? esc(l.note) : ''].filter(Boolean).join(' · ') + '</div>' + (tg || b ? '<div>' + tg + b + '</div>' : '') + '</div>' + icsHtml(l) + '</div>' +
     '<div class="qty"><button type="button" data-d="-1" data-id="' + l.id + '" aria-label="Retirer une barre">−</button>' +
     '<input class="qi" inputmode="numeric" data-id="' + l.id + '" value="' + (!l.chute && l.qty === 0 && chutesOf(l).length ? "C" : l.qty) + '" aria-label="Quantité">' +
     '<button type="button" data-d="1" data-id="' + l.id + '" aria-label="Ajouter une barre">+</button></div></article>';
@@ -483,7 +507,7 @@ function renderStock(){
   }
   ls.sort(sortLines);
   var h = "";
-  if (S.hint) h += '<div class="hint"><span>Départ : le tableau blanc de l\'atelier, relevé le ' + esc(S.seed) + ' sur tes photos. Les lignes absentes du tableau (plats alu, acier) viennent de ta grille Excel. Quantités en barres de 6 m. Recompte au premier passage devant les racks. Seuil de commande à 10 barres partout : touche une ligne pour l\'ajuster.</span><button type="button" data-act="hint">OK</button></div>';
+  if (S.hint) h += '<div class="hint"><span>Départ : le tableau blanc de l\'atelier, relevé le ' + esc(S.seed) + ' sur tes photos. Les lignes absentes du tableau (plats alu, acier) viennent de ta grille Excel. Crossline, platines et crosses partent à 0 : compte-les. Recompte au premier passage devant les racks. Seuil de commande à 10 sur les barres, aucun sur les pièces : touche une ligne pour l\'ajuster.</span><button type="button" data-act="hint">OK</button></div>';
   if (!storeOk) h += '<div class="hint" style="background:var(--bad-soft)"><span>Ce navigateur refuse d\'enregistrer. Les chiffres seront perdus à la fermeture. Sors du mode privé.</span></div>';
   h += '<div class="tools"><input class="search" id="q" type="search" placeholder="Chercher (30x30, cornière, blanc, acier…)" value="' + esc(F.q) + '" aria-label="Chercher">';
   h += '<div class="seg" style="margin:0"><button type="button" data-a="by" data-v="mat" aria-pressed="' + (!byZone) + '">Par profilé</button><button type="button" data-a="by" data-v="zone" aria-pressed="' + byZone + '">Par zone</button></div>';
@@ -498,7 +522,7 @@ function renderStock(){
   }
   h += '<button class="chip alert" type="button" data-low="1" aria-pressed="' + F.low + '">Sous seuil / en commande</button></div></div>';
   if (!byZone){
-    if (!ls.length) h += '<div class="empty">Aucune barre pour ce filtre.</div>';
+    if (!ls.length) h += '<div class="empty">Rien pour ce filtre.</div>';
     var cur = null;
     ls.forEach(function(l){ if (l.mat !== cur){ cur = l.mat; h += '<div class="grp mc" style="--tc:' + matC(cur) + '">' + esc(cur) + '</div>'; } h += cardHtml(l); });
   } else {
@@ -510,7 +534,7 @@ function renderStock(){
     en = en.filter(function(x){ return !F.zone || (F.zone === "__none" ? x.none : x.z === F.zone); });
     var zr = function(z){ var i = S.zones.indexOf(z); return z === "Sans emplacement" ? 999 : (i < 0 ? 500 : i); };
     en.sort(function(a, b){ return (zr(a.z) - zr(b.z)) || a.z.localeCompare(b.z, "fr") || (a.e - b.e) || a.c.localeCompare(b.c) || sortLines(a.l, b.l); });
-    if (!en.length) h += '<div class="empty">Aucune barre pour ce filtre.</div>';
+    if (!en.length) h += '<div class="empty">Rien pour ce filtre.</div>';
     var cz = null, cs = null;
     en.forEach(function(x){
       if (x.z !== cz){ cz = x.z; cs = null; h += '<div class="grp" style="font-size:14px">' + esc(cz) + '</div>'; }
@@ -534,7 +558,7 @@ function composeText(items, sid){
   t.push(urg ? "COMMANDE URGENTE - Publimax" : "COMMANDE - Publimax");
   if (sid) t.push("Fournisseur : " + supName(sid));
   t.push("Semaine " + w + " - " + dfull(now)); t.push("");
-  items.forEach(function(x){ t.push("- " + label(x.l) + " : " + x.q + " barre" + (x.q > 1 ? "s" : "")); });
+  items.forEach(function(x){ t.push("- " + label(x.l) + (x.l.tr ? " " + x.l.tr : "") + " : " + uN(x.l, x.q) + (isPiece(x.l) ? "" : " (" + uLong(x.l) + ")")); });
   t.push("");
   if (urg) t.push("Livraison souhaitée : au plus vite.");
   t.push("Merci de confirmer la disponibilité et le délai."); t.push(S.settings.sig || "");
@@ -551,7 +575,7 @@ function renderCmd(){
     if (!S.lines.some(function(l){ return l.seuil != null; })) h += '<div class="hint"><span>Aucun seuil réglé : seules les lignes « à commander » de la feuille s\'affichent. Fixe les seuils dans Réglages ou sur chaque ligne.</span></div>';
     else if (!items.length) h += '<div class="empty">Rien à commander cette semaine : tout est au-dessus des seuils.</div>';
   } else {
-    h += '<h2>Commande urgente</h2><div class="tools"><input class="search" id="cq" type="search" placeholder="Chercher la barre à commander" value="' + esc(C.q) + '" aria-label="Chercher"></div>';
+    h += '<h2>Commande urgente</h2><div class="tools"><input class="search" id="cq" type="search" placeholder="Chercher l\'article à commander" value="' + esc(C.q) + '" aria-label="Chercher"></div>';
   }
   var gs = {}, order = [];
   items.forEach(function(l){ var k = l.sup || ""; if (!gs[k]){ gs[k] = []; order.push(k); } gs[k].push(l); });
@@ -570,8 +594,8 @@ function renderCmd(){
       h += '<div class="btns"><button class="btn" type="button" data-act="copy" data-sup="' + k + '">Copier le texte</button><button class="btn" type="button" data-act="mail" data-sup="' + k + '">Ouvrir le mail</button><button class="btn ' + (urg ? "urg" : "main") + '" type="button" data-act="place" data-sup="' + k + '">Enregistrer la commande</button></div>';
     }
   });
-  if (any) h += '<p style="font-size:13px;color:var(--muted)">« Enregistrer » marque ces barres « en commande » et crée la livraison attendue dans l\'onglet Livraisons.</p>';
-  else if (urg) h += '<div class="empty">Coche les barres à commander.</div>';
+  if (any) h += '<p style="font-size:13px;color:var(--muted)">« Enregistrer » marque ces articles « en commande » et crée la livraison attendue dans l\'onglet Livraisons.</p>';
+  else if (urg) h += '<div class="empty">Coche les articles à commander.</div>';
   $("#main").innerHTML = h;
 }
 function renderWk(){
@@ -589,7 +613,7 @@ function renderWk(){
   keys.forEach(function(k, idx){
     var g = groups[k], out = 0, inn = 0, nc = 0;
     g.items.forEach(function(x){ if (x.o) nc++; else if (x.e.k === "sortie") out += -x.e.d; else if (x.e.k === "entree") inn += x.e.d; });
-    h += '<details class="wk"' + (idx === 0 ? " open" : "") + '><summary>' + esc(wkLabel(g.t)) + '<span class="sum">' + out + ' barre' + (out > 1 ? "s" : "") + ' sorties · ' + inn + ' entrées · ' + nc + ' commande' + (nc > 1 ? "s" : "") + '</span></summary>';
+    h += '<details class="wk"' + (idx === 0 ? " open" : "") + '><summary>' + esc(wkLabel(g.t)) + '<span class="sum">' + out + ' sortie' + (out > 1 ? "s" : "") + ' · ' + inn + ' entrées · ' + nc + ' commande' + (nc > 1 ? "s" : "") + '</span></summary>';
     g.items.forEach(function(x){
       if (x.o){
         var tot = x.o.items.reduce(function(a, i){ return a + i.qty; }, 0);
@@ -634,7 +658,7 @@ function openSheet(id, type){
   editId = id; var l = id ? byId(id) : null;
   var ty = l ? (l.chute ? "chute" : "barre") : (type || "barre");
   $("#ftype").value = ty; $("#ftype").disabled = !!l;
-  $("#ft").textContent = l ? "Modifier le profilé" : "Nouveau profilé";
+  $("#ft").textContent = l ? "Modifier l'article" : "Nouvel article";
   var mats = MATORDER.slice(); S.lines.forEach(function(x){ if (mats.indexOf(x.mat) < 0) mats.push(x.mat); });
   $("#matl").innerHTML = mats.map(function(m){ return '<option value="' + esc(m) + '">'; }).join("");
   var src = '<option value="">Aucune</option>';
@@ -645,10 +669,12 @@ function openSheet(id, type){
   $("#fseuil").value = l && l.seuil != null ? l.seuil : ""; $("#fnote").value = l ? l.note : "";
   fillSup(l ? l.sup : ""); setLocs(l ? l.loc : []);
   $("#ferr").textContent = ""; $("#fdel").hidden = !l; $("#fdel").textContent = "Supprimer";
-  formLayout();
+  formLayout(); qtyLbl();
   $("#sheet").hidden = false; setTimeout(function(){ $(l ? "#fqty" : "#fmat").focus(); }, 50);
 }
 $("#ftype").addEventListener("change", formLayout);
+function qtyLbl(){ $("#fqtyl").textContent = "Quantité (" + uLong({mat:$("#fmat").value}) + ")"; }
+$("#fmat").addEventListener("input", qtyLbl);
 $("#fsrc").addEventListener("change", function(){
   var x = byId($("#fsrc").value); if (!x) return;
   $("#fmat").value = x.mat; $("#fep").value = x.ep; $("#fcoul").value = x.coul; $("#ffam").value = x.fam || ""; $("#fretire").checked = true; $("#fsup").value = x.sup || "";
@@ -659,7 +685,7 @@ $("#f").addEventListener("submit", function(e){
   var isCh = formType() === "chute";
   var mat = $("#fmat").value.trim().toUpperCase(), coul = $("#fcoul").value.trim().toUpperCase(), fmt = $("#ffmt").value.trim().toLowerCase().replace(/\s+/g, "").replace("×", "x");
   fmt = fmt.replace(/^(?:diam(?:e|è)tre|diam|ø|o)(?=\d)/i, "Ø");
-  if (!mat || !fmt){ $("#ferr").textContent = "Profilé et dimensions sont obligatoires."; return; }
+  if (!mat){ $("#ferr").textContent = "La famille est obligatoire."; return; }
   var qty = Math.max(0, num($("#fqty").value, isCh && !editId ? 1 : 0)), sv = $("#fseuil").value.trim();
   var seuil = (isCh || sv === "") ? null : Math.max(0, num(sv, 0));
   var sup = $("#fsup").value, locs = collectLocs();
@@ -1118,7 +1144,7 @@ A.rsend = function(b){
 A.relsend = function(){
   var d = delivById(DV.id), sup = supById(d.sup), t = [];
   t.push("RELICAT A LIVRER - Publimax"); t.push("Fournisseur : " + supName(d.sup)); t.push("Commande du " + dfull(d.t)); t.push("");
-  t.push("Reste à livrer :"); d.items.forEach(function(i){ if (i.att > i.recu) t.push("- " + i.lbl + " : " + (i.att - i.recu) + " barre" + ((i.att - i.recu) > 1 ? "s" : "")); });
+  t.push("Reste à livrer :"); d.items.forEach(function(i){ if (i.att > i.recu) var il = byId(i.id); t.push("- " + i.lbl + " : " + (il ? uN(il, i.att - i.recu) : (i.att - i.recu))); });
   t.push(""); t.push("Merci de confirmer la date de livraison du relicat."); t.push(S.settings.sig || "");
   sendDossier("Relicat livraison Publimax - " + supName(d.sup), t.join("\n"), d.bl, sup);
 };
